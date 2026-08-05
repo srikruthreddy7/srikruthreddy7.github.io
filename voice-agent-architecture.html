@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's the best architecture for smart voice agents?</title>
+<meta name="description" content="A look at pipeline, speech-to-speech, and full-duplex voice agent architectures, and why pairing a fast interactive model with an always-on reasoner is the architecture to bet on.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/">Srikruth</a>
+  </header>
+  <main>
+    <article>
+      <h1>What's the best architecture for smart voice agents?</h1>
+      <p class="meta"><time datetime="2026-07-16">July 16, 2026</time> &middot; 4 min read</p>
+
+      <p>Most voice agents in production today are the customer-support style bots. They don't need much intelligence or reasoning. They work because there are clear rules and workflows. But most real world use cases don't have clear rules, that's where you need reasoning.</p>
+
+      <p>But the main problem with the reasoning models is that they inherently use a lot of reasoning or thinking tokens to reason and respond. More thinking means more latency. On the Intelligence-Latency-Cost Pareto frontier, arguably the most important aspect for voice agents is the latency. So, now the question is, how do we maximize intelligence given the constraint of low latency? Cost is also an important factor but you can tune cost and intelligence to find the right balance.</p>
+
+      <p>The obvious way of building a voice agent is using a pipeline architecture (speech-to-text (STT) → large language model (LLM) → text-to-speech (TTS)) where a non-thinking LLM is used to minimize latency. This gives control over every component. But the conversational experience suffers as every turn involves a sequence of hitting 3 different endpoints with plumbing on top, like endpointing. This was how the first version of ChatGPT's voice mode was built back in 2023.</p>
+
+      <p>The next approach is to simply use a speech-to-speech model. This model also hardly reasons to keep the latency low. This gets rid of many endpoints. The user intent is better understood because the audio is fed directly to the model instead of a transcribed version, which strips out tone and emotion. So, this is an improvement in terms of latency and overall conversational experience. But these models sacrifice modularity as they come with a fixed set of voices.</p>
+
+      <p>The latest architecture (July 2026) is full-duplex (both gpt-live-1 and tml-interaction-small). It's still the speech to speech model but is fully duplex (audio continuously keeps going in and coming out on an internal clock). This further improves the user experience in terms of "feel", but on its own, has the same shortcomings as the s2s when it comes to intelligence. This is because the interaction model itself has to be a non-reasoning model.</p>
+
+      <p>The latest voice mode in ChatGPT as well as TML's architecture handle this by pairing the interactive model with a reasoning model. The interactive model consults the reasoning model (gpt-5.5 or similar) when answering complex questions. This is the architecture I would bet on. These models are not available in the API for development yet but the good thing is, we can apply this architecture to both pipeline and s2s architectures.</p>
+
+      <p>There are many ways of doing this. One way is to let the model call the reasoning model for complex questions. But this would miss the case where the model doesn't know what it doesn't know (for example: <a href="https://x.com/huskirl/status/2074947343858684152">https://x.com/huskirl/status/2074947343858684152</a>). We could have the background model verifying after every turn and making sure reasoning can cover these rough edges. The combination of a frontier non-reasoning model (like gpt-5.5-instant or gemini 3.1 flash live, which would have better domain knowledge) and an always-on reasoner would definitely be an improvement.</p>
+
+      <p>The latest developments in inference speeds from providers like Cerebras and Groq, as well as improvements from traditional providers like Fireworks<sup><a href="#fn3" id="fnref3">3</a></sup> (serving glm-5.2 at 400 t/s), have opened new use cases like these. They can be used as the reasoning engine, nudging the interactive model so it can correct itself. One way to do this is to provide the nudge after a model response and let the interactive model decide what to do.</p>
+
+      <p>Coupling this with the pipeline architecture is also interesting. These providers can host and serve a reasoning model (for example Gemma 4 31b on Cerebras<sup><a href="#fn1" id="fnref1">1</a></sup> or Qwen 3.6 27b on Groq<sup><a href="#fn2" id="fnref2">2</a></sup>) at the order of 1000 tokens per second. Not only is the time-to-first-token low, the tokens per second is also incredibly high (at those speeds, even with prefill and a 500-token thinking budget, the first output token lands in about a second). The whole response generates almost instantly (a minute of speaking is only ~200 tokens anyway). We can pass this as an input to the bigger reasoning model (with more domain knowledge) which can take its time, so that the interactive model can correct itself. Different modes of reasoning for the models can be tuned to find the right balance.</p>
+
+      <p>The open problems are where it gets interesting: what happens when the reasoning model's answer arrives after the conversation has moved on? Should the reasoning model also act as a director for the interactive model by "guessing" where the conversation would go and giving it a playbook beforehand?</p>
+
+      <hr>
+
+      <ol class="footnotes">
+        <li id="fn1"><a href="https://www.cerebras.ai/blog/gemma-4-on-cerebras-the-fastest-inference-is-now-multimodal">cerebras.ai/blog/gemma-4-on-cerebras-the-fastest-inference-is-now-multimodal</a> <a href="#fnref1">&#8617;</a></li>
+        <li id="fn2"><a href="https://artificialanalysis.ai/providers/groq">artificialanalysis.ai/providers/groq</a> <a href="#fnref2">&#8617;</a></li>
+        <li id="fn3"><a href="https://artificialanalysis.ai/providers/fireworks">artificialanalysis.ai/providers/fireworks</a> <a href="#fnref3">&#8617;</a></li>
+      </ol>
+    </article>
+  </main>
+</div>
+</body>
+</html>
